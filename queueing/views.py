@@ -132,3 +132,79 @@ def ticket_status(request, pk):
 def queue_history(request):
     entries = QueueEntry.objects.filter(user=request.user).select_related('counter').order_by('-created_at')
     return render(request, 'queueing/queue_history.html', {'entries': entries})
+
+
+# ---- Staff queue console ----
+def _counter_state(counter, today):
+    entries = counter.entries.filter(queue_date=today).select_related('user').order_by('queue_number')
+    waiting = [e for e in entries if e.status == QueueEntry.Status.WAITING]
+    serving = next((e.queue_number for e in entries if e.status == QueueEntry.Status.SERVING), None)
+    return entries, len(waiting), serving
+
+
+def counter_rows():
+    today = timezone.localdate()
+    return [{'counter': c, 'waiting': w, 'serving': s}
+            for c in ServiceCounter.objects.all() for _, w, s in [_counter_state(c, today)]]
+
+
+@staff_only
+def console_index(request):
+    return redirect('staff_dashboard')
+
+
+@staff_only
+def console(request, pk):
+    counter = get_object_or_404(ServiceCounter, pk=pk)
+    entries, waiting, serving = _counter_state(counter, timezone.localdate())
+    groups = [(label, [e for e in entries if e.status == value])
+              for value, label in QueueEntry.Status.choices]
+    return render(request, 'queueing/console.html', {
+        'counter': counter, 'groups': groups, 'waiting': waiting, 'serving': serving})
+
+
+@staff_only
+def console_status(request, pk):
+    counter = get_object_or_404(ServiceCounter, pk=pk)
+    entries, waiting, serving = _counter_state(counter, timezone.localdate())
+    counts = {}
+    for e in entries:
+        counts[e.status] = counts.get(e.status, 0) + 1
+    return JsonResponse({'serving': serving, 'waiting': waiting, 'counts': counts})
+
+
+def _console_action(request, counter_id, fn, *args, ok):
+    try:
+        fn(*args)
+        messages.success(request, ok)
+    except services.TransitionError as e:
+        messages.error(request, str(e))
+    return redirect('console', pk=counter_id)
+
+
+@staff_only
+@require_POST
+def console_call_next(request, pk):
+    counter = get_object_or_404(ServiceCounter, pk=pk)
+    try:
+        entry = services.call_next(counter, request.user)
+        messages.success(request, f'Called number {entry.queue_number}.')
+    except services.TransitionError as e:
+        messages.error(request, str(e))
+    return redirect('console', pk=pk)
+
+
+ENTRY_ACTIONS = {
+    'serve': (services.start_serving, 'Started serving.'),
+    'complete': (services.complete, 'Marked completed.'),
+    'miss': (services.mark_missed, 'Marked missed.'),
+    'cancel': (services.cancel, 'Ticket cancelled.'),
+}
+
+
+@staff_only
+@require_POST
+def console_entry_action(request, pk, action):
+    entry = get_object_or_404(QueueEntry, pk=pk)
+    fn, ok = ENTRY_ACTIONS[action]
+    return _console_action(request, entry.counter_id, fn, entry, request.user, ok=ok)
