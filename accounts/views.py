@@ -2,7 +2,9 @@ from django.contrib import messages
 from django.contrib.auth import login
 from django.shortcuts import redirect, render
 
+from .decorators import role_required
 from .forms import RegistrationForm
+from .models import User
 
 
 def home(request):
@@ -24,3 +26,13 @@ def register(request):
             return redirect('home')
         messages.error(request, 'Please correct the errors below.')
     return render(request, 'accounts/register.html', {'form': form})
+
+
+@role_required(User.Role.CUSTOMER)
+def customer_dashboard(request):
+    return render(request, 'accounts/customer_dashboard.html')
+
+
+@role_required(User.Role.STAFF)
+def staff_dashboard(request):
+    return render(request, 'accounts/staff_dashboard.html')

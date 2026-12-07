@@ -6,6 +6,8 @@ from .forms import EmailLoginForm
 
 urlpatterns = [
     path('', views.home, name='home'),
+    path('dashboard/', views.customer_dashboard, name='customer_dashboard'),
+    path('staff/', views.staff_dashboard, name='staff_dashboard'),
     path('register/', views.register, name='register'),
     path('login/', auth_views.LoginView.as_view(
         template_name='accounts/login.html', authentication_form=EmailLoginForm,
