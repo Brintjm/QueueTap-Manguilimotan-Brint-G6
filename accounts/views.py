@@ -7,6 +7,7 @@ from django.utils import timezone
 from .decorators import role_required
 from .forms import ProfileForm, RegistrationForm
 from queueing.models import QueueEntry
+from queueing.views import counter_rows
 
 from .models import User
 
@@ -42,7 +43,7 @@ def customer_dashboard(request):
 
 @role_required(User.Role.STAFF)
 def staff_dashboard(request):
-    return render(request, 'accounts/staff_dashboard.html')
+    return render(request, 'accounts/staff_dashboard.html', {'rows': counter_rows()})
 
 
 @login_required

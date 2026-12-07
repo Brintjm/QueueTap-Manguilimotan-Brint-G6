@@ -3,6 +3,22 @@
 {% block content %}
 <div class="card">
   <h1>Staff dashboard</h1>
-  <p>Welcome, {{ user.full_name }}. Queue management - coming in Phase 2.</p>
+  <p>Welcome, {{ user.full_name }}. <a href="{% url 'counter_list' %}">Manage counters</a></p>
+  {% if rows %}
+  <table class="table">
+    <thead><tr><th>Counter</th><th>Status</th><th>Now serving</th><th>Waiting</th><th></th></tr></thead>
+    <tbody>
+    {% for r in rows %}
+      <tr>
+        <td>{{ r.counter.counter_name }}</td>
+        <td>{% if r.counter.is_active %}Active{% else %}Inactive{% endif %}</td>
+        <td>{{ r.serving|default:"-" }}</td>
+        <td>{{ r.waiting }}</td>
+        <td><a href="{% url 'console' r.counter.pk %}">Open console</a></td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}<p class="muted">No counters yet.</p>{% endif %}
 </div>
 {% endblock %}
