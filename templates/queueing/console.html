@@ -1,0 +1,57 @@
+{% extends 'base.html' %}
+{% block title %}Console {{ counter.counter_name }} - QueueTap{% endblock %}
+{% block content %}
+<div class="card">
+  <h1>{{ counter.counter_name }} console{% if not counter.is_active %} <span class="muted">(inactive - no new customers)</span>{% endif %}</h1>
+  <p>Now serving: <strong id="c-serving">{{ serving|default:"-" }}</strong> | Waiting: <strong id="c-waiting">{{ waiting }}</strong></p>
+  <form method="post" action="{% url 'console_call_next' counter.pk %}">{% csrf_token %}<button type="submit">Call next</button></form>
+</div>
+{% for label, entries in groups %}
+<div class="card">
+  <h2>{{ label }} ({{ entries|length }})</h2>
+  {% if entries %}
+  <table class="table">
+    <tbody>
+    {% for e in entries %}
+      <tr>
+        <td>#{{ e.queue_number }}</td>
+        <td>{{ e.user.full_name }}</td>
+        <td class="actions">
+          {% if e.status == 'CALLED' %}
+            <form method="post" action="{% url 'console_entry_action' e.pk 'serve' %}">{% csrf_token %}<button type="submit">Start serving</button></form>
+            <form method="post" action="{% url 'console_entry_action' e.pk 'miss' %}">{% csrf_token %}<button type="submit">Mark missed</button></form>
+          {% elif e.status == 'SERVING' %}
+            <form method="post" action="{% url 'console_entry_action' e.pk 'complete' %}">{% csrf_token %}<button type="submit">Complete</button></form>
+          {% endif %}
+          {% if e.status == 'WAITING' or e.status == 'CALLED' or e.status == 'SERVING' %}
+            <form method="post" action="{% url 'console_entry_action' e.pk 'cancel' %}">{% csrf_token %}<button type="submit" class="link">Cancel</button></form>
+          {% endif %}
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}<p class="muted">None.</p>{% endif %}
+</div>
+{% endfor %}
+<p><a href="{% url 'staff_dashboard' %}">Back to dashboard</a></p>
+<script>
+(function () {
+  var last = null;
+  function poll() {
+    fetch("{% url 'console_status' counter.pk %}", {credentials: 'same-origin'})
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (d) {
+        if (!d) return;
+        document.getElementById('c-serving').textContent = d.serving === null ? '-' : d.serving;
+        document.getElementById('c-waiting').textContent = d.waiting;
+        var key = JSON.stringify(d);
+        if (last !== null && key !== last) location.reload();  // lists changed elsewhere
+        last = key;
+      });
+  }
+  poll();
+  setInterval(poll, 7000);
+})();
+</script>
+{% endblock %}
