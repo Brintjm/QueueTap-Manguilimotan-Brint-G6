@@ -1,0 +1,27 @@
+{% extends 'base.html' %}
+{% block title %}Counters - QueueTap{% endblock %}
+{% block content %}
+<div class="card">
+  <h1>Service counters</h1>
+  <p><a class="btn" href="{% url 'counter_create' %}">New counter</a></p>
+  {% if counters %}
+  <table class="table">
+    <thead><tr><th>Name</th><th>Description</th><th>Status</th><th>Actions</th></tr></thead>
+    <tbody>
+    {% for c in counters %}
+      <tr>
+        <td>{{ c.counter_name }}</td>
+        <td>{{ c.description }}</td>
+        <td>{% if c.is_active %}Active{% else %}Inactive{% endif %}</td>
+        <td class="actions">
+          <a href="{% url 'counter_edit' c.pk %}">Edit</a>
+          <form method="post" action="{% url 'counter_toggle' c.pk %}">{% csrf_token %}<button type="submit" class="link">{% if c.is_active %}Deactivate{% else %}Activate{% endif %}</button></form>
+          <form method="post" action="{% url 'counter_delete' c.pk %}">{% csrf_token %}<button type="submit" class="link">Delete</button></form>
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}<p class="muted">No counters yet.</p>{% endif %}
+</div>
+{% endblock %}
