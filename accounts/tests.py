@@ -140,3 +140,73 @@ class AuthTests(TestCase):
         self.client.force_login(make_user('s', role=User.Role.STAFF))
         self.assertEqual(self.client.get('/staff/').status_code, 200)
         self.assertEqual(self.client.get('/dashboard/').status_code, 403)
+
+
+class ProfileTests(TestCase):
+    def setUp(self):
+        self.me = make_user('me', contact_number='111')
+        self.other = make_user('other', contact_number='999')
+        self.client.force_login(self.me)
+
+    def test_view_own_profile_only(self):
+        r = self.client.get('/profile/')
+        self.assertContains(r, 'me@x.com')
+        self.assertNotContains(r, 'other@x.com')
+
+    def test_no_id_in_profile_urls(self):
+        for url in (f'/profile/{self.other.pk}/', f'/profile/edit/{self.other.pk}/'):
+            self.assertEqual(self.client.get(url).status_code, 404)
+
+    def test_edit_own_profile(self):
+        r = self.client.post('/profile/edit/', {
+            'full_name': 'Changed', 'email': 'Me2@x.com', 'contact_number': '555'})
+        self.assertRedirects(r, '/profile/', fetch_redirect_response=False)
+        self.me.refresh_from_db()
+        self.assertEqual((self.me.full_name, self.me.email, self.me.contact_number),
+                         ('Changed', 'me2@x.com', '555'))
+
+    def test_edit_ignores_other_id_and_role(self):
+        self.client.post('/profile/edit/', {
+            'id': self.other.pk, 'pk': self.other.pk, 'role': 'STAFF',
+            'full_name': 'Changed', 'email': 'me@x.com', 'contact_number': '555'})
+        self.other.refresh_from_db()
+        self.me.refresh_from_db()
+        self.assertEqual((self.other.full_name, self.other.contact_number), ('OTHER', '999'))
+        self.assertEqual((self.me.full_name, self.me.role), ('Changed', 'CUSTOMER'))
+
+    def test_email_unique_on_edit(self):
+        r = self.client.post('/profile/edit/', {
+            'full_name': 'Me', 'email': 'OTHER@x.com', 'contact_number': ''})
+        self.assertEqual(r.status_code, 200)
+        self.assertIn('email', r.context['form'].errors)
+        self.me.refresh_from_db()
+        self.assertEqual(self.me.email, 'me@x.com')
+
+    def test_keeping_own_email_is_allowed(self):
+        r = self.client.post('/profile/edit/', {
+            'full_name': 'Me', 'email': 'me@x.com', 'contact_number': ''})
+        self.assertEqual(r.status_code, 302)
+
+
+class CreateStaffTests(TestCase):
+    def run_cmd(self, **env):
+        with mock.patch.dict(os.environ, env):
+            call_command('create_staff', email='S@x.com', username='st',
+                         full_name='Staff One', stdout=StringIO())
+
+    def test_creates_staff_user(self):
+        self.run_cmd(STAFF_PASSWORD=PW)
+        u = User.objects.get(email='s@x.com')
+        self.assertEqual((u.role, u.is_active), ('STAFF', True))
+        self.assertTrue(u.check_password(PW))
+        self.assertNotEqual(u.password, PW)
+
+    def test_duplicate_rejected(self):
+        make_user('st')
+        with self.assertRaises(CommandError):
+            self.run_cmd(STAFF_PASSWORD=PW)
+
+    def test_weak_password_rejected(self):
+        with self.assertRaises(CommandError):
+            self.run_cmd(STAFF_PASSWORD='123')
+        self.assertFalse(User.objects.exists())
