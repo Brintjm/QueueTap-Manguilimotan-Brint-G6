@@ -1,9 +1,10 @@
 from django.contrib import messages
+from django.contrib.auth.decorators import login_required
 from django.contrib.auth import login
 from django.shortcuts import redirect, render
 
 from .decorators import role_required
-from .forms import RegistrationForm
+from .forms import ProfileForm, RegistrationForm
 from .models import User
 
 
@@ -36,3 +37,20 @@ def customer_dashboard(request):
 @role_required(User.Role.STAFF)
 def staff_dashboard(request):
     return render(request, 'accounts/staff_dashboard.html')
+
+
+@login_required
+def profile(request):
+    return render(request, 'accounts/profile.html')
+
+
+@login_required
+def profile_edit(request):
+    form = ProfileForm(request.POST or None, request.FILES or None, instance=request.user)
+    if request.method == 'POST':
+        if form.is_valid():
+            form.save()
+            messages.success(request, 'Profile updated.')
+            return redirect('profile')
+        messages.error(request, 'Please correct the errors below.')
+    return render(request, 'accounts/profile_edit.html', {'form': form})

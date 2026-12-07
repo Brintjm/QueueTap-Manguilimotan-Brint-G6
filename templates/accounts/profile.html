@@ -1,0 +1,16 @@
+{% extends 'base.html' %}
+{% block title %}Profile - QueueTap{% endblock %}
+{% block content %}
+<div class="card">
+  <h1>Your profile</h1>
+  {% if user.profile_photo %}<img class="avatar" src="{{ user.profile_photo.url }}" alt="Profile photo of {{ user.full_name }}">{% endif %}
+  <dl>
+    <dt>Full name</dt><dd>{{ user.full_name }}</dd>
+    <dt>Email</dt><dd>{{ user.email }}</dd>
+    <dt>Username</dt><dd>{{ user.username }}</dd>
+    <dt>Role</dt><dd>{{ user.get_role_display }}</dd>
+    <dt>Contact number</dt><dd>{{ user.contact_number|default:"Not set" }}</dd>
+  </dl>
+  <a class="btn" href="{% url 'profile_edit' %}">Edit profile</a>
+</div>
+{% endblock %}
