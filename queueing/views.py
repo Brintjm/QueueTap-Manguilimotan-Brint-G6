@@ -1,6 +1,6 @@
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
-from django.http import JsonResponse
+from django.http import Http404, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_POST
@@ -206,5 +206,7 @@ ENTRY_ACTIONS = {
 @require_POST
 def console_entry_action(request, pk, action):
     entry = get_object_or_404(QueueEntry, pk=pk)
+    if action not in ENTRY_ACTIONS:
+        raise Http404
     fn, ok = ENTRY_ACTIONS[action]
     return _console_action(request, entry.counter_id, fn, entry, request.user, ok=ok)
