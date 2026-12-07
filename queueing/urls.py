@@ -8,4 +8,10 @@ urlpatterns = [
     path('staff/counters/<int:pk>/edit/', views.counter_edit, name='counter_edit'),
     path('staff/counters/<int:pk>/toggle/', views.counter_toggle, name='counter_toggle'),
     path('staff/counters/<int:pk>/delete/', views.counter_delete, name='counter_delete'),
+    path('counters/', views.customer_counters, name='customer_counters'),
+    path('counters/<int:pk>/join/', views.join_queue, name='join_queue'),
+    path('tickets/<int:pk>/', views.ticket_detail, name='ticket_detail'),
+    path('tickets/<int:pk>/cancel/', views.ticket_cancel, name='ticket_cancel'),
+    path('tickets/<int:pk>/status/', views.ticket_status, name='ticket_status'),
+    path('history/', views.queue_history, name='queue_history'),
 ]
