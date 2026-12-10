@@ -3,6 +3,12 @@
 {% block content %}
 <div class="card">
   <h1>Hello, {{ user.full_name }}</h1>
-  <p>Join a queue - coming in Phase 2.</p>
+  {% for e in active %}
+    <p>Active ticket: <a href="{% url 'ticket_detail' e.pk %}">#{{ e.queue_number }} at {{ e.counter.counter_name }}</a> ({{ e.get_status_display }})</p>
+  {% empty %}
+    <p class="muted">You have no active ticket today.</p>
+  {% endfor %}
+  <p><a class="btn" href="{% url 'customer_counters' %}">Join a queue</a>
+     <a href="{% url 'queue_history' %}">My queue history</a></p>
 </div>
 {% endblock %}

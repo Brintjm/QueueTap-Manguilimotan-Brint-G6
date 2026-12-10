@@ -1,0 +1,21 @@
+{% extends 'base.html' %}
+{% block title %}My queue history - QueueTap{% endblock %}
+{% block content %}
+<div class="card">
+  <h1>My queue history</h1>
+  {% if entries %}
+  <table class="table">
+    <thead><tr><th>Date</th><th>Counter</th><th>Number</th><th>Status</th><th></th></tr></thead>
+    <tbody>
+    {% for e in entries %}
+      <tr>
+        <td>{{ e.queue_date }}</td><td>{{ e.counter.counter_name }}</td><td>{{ e.queue_number }}</td>
+        <td>{{ e.get_status_display }}</td>
+        <td><a href="{% url 'ticket_detail' e.pk %}">View</a></td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}<p class="muted">You have not joined any queue yet.</p>{% endif %}
+</div>
+{% endblock %}

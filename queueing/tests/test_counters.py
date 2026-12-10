@@ -9,6 +9,7 @@ from django.urls import reverse
 
 from accounts.models import User
 from queueing.models import ServiceCounter
+from queueing.services import join
 
 PW = 'Zx-9271-qwerty-test'
 
@@ -89,10 +90,8 @@ class CrudTests(StaffTestCase):
 
     def test_delete_blocked_when_entries_exist(self):
         c = ServiceCounter.objects.create(counter_name='Desk')
-        # QueueEntry not built yet: simulate the future related manager.
-        with mock.patch.object(ServiceCounter, 'entries', create=True) as m:
-            m.exists.return_value = True
-            r = self.client.post(reverse('counter_delete', args=[c.pk]), follow=True)
+        join(make_user('cust', User.Role.CUSTOMER), c)
+        r = self.client.post(reverse('counter_delete', args=[c.pk]), follow=True)
         self.assertContains(r, 'Deactivate it instead')
         self.assertTrue(ServiceCounter.objects.filter(pk=c.pk).exists())
 
