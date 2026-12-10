@@ -1,0 +1,35 @@
+{% extends 'base.html' %}
+{% block title %}My ticket - QueueTap{% endblock %}
+{% block content %}
+<div class="card">
+  <h1>Ticket #<span id="t-number">{{ entry.queue_number }}</span></h1>
+  <p>Counter: {{ entry.counter.counter_name }}</p>
+  <p>Date: {{ entry.queue_date }}</p>
+  <p>Status: <strong id="t-status">{{ entry.get_status_display }}</strong></p>
+  <p id="t-position-row" {% if position is None %}hidden{% endif %}>Position in line: <span id="t-position">{{ position }}</span></p>
+  <p>Now serving: <span id="t-serving">{{ serving|default:"-" }}</span></p>
+  {% if entry.status == 'WAITING' %}
+  <form method="post" action="{% url 'ticket_cancel' entry.pk %}" id="cancel-form">{% csrf_token %}<button type="submit" class="btn">Cancel ticket</button></form>
+  {% endif %}
+  <p><a href="{% url 'queue_history' %}">My queue history</a></p>
+</div>
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  function poll() {
+    fetch("{% url 'ticket_status' entry.pk %}", {credentials: 'same-origin'})
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (d) {
+        if (!d) return;
+        $('t-status').textContent = d.status_display;
+        $('t-number').textContent = d.queue_number;
+        $('t-serving').textContent = d.serving === null ? '-' : d.serving;
+        $('t-position').textContent = d.position;
+        $('t-position-row').hidden = d.position === null;
+        if (d.status !== 'WAITING' && $('cancel-form')) $('cancel-form').hidden = true;
+      });
+  }
+  setInterval(poll, 7000);
+})();
+</script>
+{% endblock %}

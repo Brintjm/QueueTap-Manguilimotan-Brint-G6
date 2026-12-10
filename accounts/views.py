@@ -2,9 +2,13 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth import login
 from django.shortcuts import redirect, render
+from django.utils import timezone
 
 from .decorators import role_required
 from .forms import ProfileForm, RegistrationForm
+from queueing.models import QueueEntry
+from queueing.views import counter_rows
+
 from .models import User
 
 
@@ -31,12 +35,15 @@ def register(request):
 
 @role_required(User.Role.CUSTOMER)
 def customer_dashboard(request):
-    return render(request, 'accounts/customer_dashboard.html')
+    active = QueueEntry.objects.filter(
+        user=request.user, queue_date=timezone.localdate(),
+        status__in=QueueEntry.ACTIVE).select_related('counter')
+    return render(request, 'accounts/customer_dashboard.html', {'active': active})
 
 
 @role_required(User.Role.STAFF)
 def staff_dashboard(request):
-    return render(request, 'accounts/staff_dashboard.html')
+    return render(request, 'accounts/staff_dashboard.html', {'rows': counter_rows()})
 
 
 @login_required

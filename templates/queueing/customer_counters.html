@@ -1,0 +1,22 @@
+{% extends 'base.html' %}
+{% block title %}Join a queue - QueueTap{% endblock %}
+{% block content %}
+<div class="card">
+  <h1>Service counters</h1>
+  {% if rows %}
+  <table class="table">
+    <thead><tr><th>Counter</th><th>Now serving</th><th>Waiting</th><th></th></tr></thead>
+    <tbody>
+    {% for r in rows %}
+      <tr>
+        <td>{{ r.counter.counter_name }}<br><span class="muted">{{ r.counter.description }}</span></td>
+        <td>{{ r.serving|default:"-" }}</td>
+        <td>{{ r.waiting }}</td>
+        <td class="actions"><form method="post" action="{% url 'join_queue' r.counter.pk %}">{% csrf_token %}<button type="submit" class="btn">Join queue</button></form></td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}<p class="muted">No counters are open right now.</p>{% endif %}
+</div>
+{% endblock %}

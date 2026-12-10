@@ -5,7 +5,7 @@ body { margin:0; font:16px/1.5 system-ui, sans-serif; color:var(--ink); backgrou
 .nav nav { display:flex; gap:1rem; align-items:center; }
 .brand { font-weight:700; font-size:1.15rem; text-decoration:none; }
 a { color:var(--accent); }
-main { max-width:34rem; margin:2rem auto; padding:0 1rem; }
+main { max-width:46rem; margin:2rem auto; padding:0 1rem; }
 h1 { font-size:1.5rem; margin-top:0; }
 .card { background:#fff; border:1px solid var(--line); border-radius:6px; padding:1.25rem; }
 form p { margin:0 0 1rem; }
@@ -23,3 +23,7 @@ button.link { background:none; color:var(--accent); padding:0; text-decoration:u
 dl { display:grid; grid-template-columns:max-content 1fr; gap:.4rem 1rem; }
 dt { font-weight:600; } dd { margin:0; }
 .avatar { width:96px; height:96px; object-fit:cover; border-radius:50%; border:1px solid var(--line); }
+.table { width:100%; border-collapse:collapse; }
+.table th, .table td { text-align:left; padding:.4rem .5rem; border-bottom:1px solid var(--line); }
+.actions { display:flex; gap:.75rem; align-items:center; }
+.actions form { margin:0; }

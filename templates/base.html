@@ -12,6 +12,8 @@
   <nav>
     {% if user.is_authenticated %}
       <a href="{% url 'home' %}">Dashboard</a>
+      {% if user.is_staff_role %}<a href="{% url 'console_index' %}">Queues</a><a href="{% url 'counter_list' %}">Counters</a>
+      {% else %}<a href="{% url 'customer_counters' %}">Join queue</a><a href="{% url 'queue_history' %}">My history</a>{% endif %}
       <a href="{% url 'profile' %}">Profile</a>
       <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button type="submit" class="link">Log out</button></form>
     {% else %}
