@@ -143,7 +143,7 @@ Required Render environment variables:
 | `AWS_STORAGE_BUCKET_NAME` | Private Supabase Storage bucket for profile photos |
 | `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` | Supabase S3-compatible Storage credentials |
 | `AWS_S3_ENDPOINT_URL` | Supabase Storage S3 endpoint |
-| `AWS_S3_REGION_NAME` | Storage signing region, configured as `us-east-1` |
+| `AWS_S3_REGION_NAME` | Storage signing region, configured as `ap-south-1` for the project |
 | `RENDER_EXTERNAL_HOSTNAME` | Supplied by Render; used for host and HTTPS-origin allowlists |
 
 The blueprint intentionally does not create Render's free PostgreSQL database,

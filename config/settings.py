@@ -171,7 +171,7 @@ if PROFILE_PHOTO_BUCKET:
             'secret_key': os.environ['AWS_SECRET_ACCESS_KEY'],
             'bucket_name': PROFILE_PHOTO_BUCKET,
             'endpoint_url': os.environ['AWS_S3_ENDPOINT_URL'],
-            'region_name': os.environ.get('AWS_S3_REGION_NAME', 'us-east-1'),
+            'region_name': os.environ.get('AWS_S3_REGION_NAME', 'ap-south-1'),
             'signature_version': 's3v4',
             'addressing_style': 'path',
             'default_acl': None,

@@ -27,4 +27,4 @@ services:
       - key: AWS_S3_ENDPOINT_URL
         sync: false
       - key: AWS_S3_REGION_NAME
-        value: us-east-1
+        value: ap-south-1
