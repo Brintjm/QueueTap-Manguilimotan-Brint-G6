@@ -4,11 +4,12 @@ from unittest import mock
 
 from django.core.management import call_command
 from django.core.management.base import CommandError
+from django.db import IntegrityError, transaction
 from django.test import TestCase
 from django.urls import reverse
 
 from accounts.models import User
-from queueing.models import ServiceCounter
+from queueing.models import QueueEntry, ServiceCounter
 from queueing.services import join
 
 PW = 'Zx-9271-qwerty-test'
@@ -61,7 +62,12 @@ class CrudTests(StaffTestCase):
         r = self.client.post(reverse('counter_create'), {'counter_name': 'Desk'})
         self.assertEqual(r.status_code, 200)
         self.assertContains(r, 'already exists')
+        self.assertContains(r, 'Please correct the errors below.')
         self.assertEqual(ServiceCounter.objects.count(), 1)
+
+    def test_blank_counter_name_rejected_by_database(self):
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            ServiceCounter.objects.create(counter_name='')
 
     def test_edit(self):
         c = ServiceCounter.objects.create(counter_name='Desk')
@@ -74,16 +80,26 @@ class CrudTests(StaffTestCase):
         c = ServiceCounter.objects.create(counter_name='Desk')
         url = reverse('counter_toggle', args=[c.pk])
         self.assertEqual(self.client.get(url).status_code, 405)
-        self.client.post(url)
+        self.client.post(url, {'is_active': 'false'})
         c.refresh_from_db()
         self.assertFalse(c.is_active)
-        self.client.post(url)
+        self.client.post(url, {'is_active': 'false'})
+        c.refresh_from_db()
+        self.assertFalse(c.is_active)
+        self.client.post(url, {'is_active': 'true'})
+        c.refresh_from_db()
+        self.assertTrue(c.is_active)
+
+    def test_toggle_rejects_invalid_state(self):
+        c = ServiceCounter.objects.create(counter_name='Desk')
+        self.client.post(reverse('counter_toggle', args=[c.pk]), {'is_active': 'invalid'})
         c.refresh_from_db()
         self.assertTrue(c.is_active)
 
     def test_delete(self):
         c = ServiceCounter.objects.create(counter_name='Desk')
         url = reverse('counter_delete', args=[c.pk])
+        self.assertContains(self.client.get(reverse('counter_list')), 'Delete this counter?')
         self.assertEqual(self.client.get(url).status_code, 405)
         self.client.post(url)
         self.assertFalse(ServiceCounter.objects.exists())
@@ -120,9 +136,32 @@ class SeedDemoTests(TestCase):
         staff = User.objects.get(email='staff@queuetap.test')
         self.assertEqual(staff.role, User.Role.STAFF)
         self.assertTrue(staff.check_password('demo-pass-123'))
+        self.assertTrue(QueueEntry.objects.filter(
+            user__email='customer@queuetap.test',
+            status=QueueEntry.Status.WAITING,
+        ).exists())
 
     def test_idempotent(self):
         self.run_cmd()
         self.run_cmd()
         self.assertEqual(ServiceCounter.objects.count(), 3)
         self.assertEqual(User.objects.count(), 2)
+        self.assertEqual(QueueEntry.objects.count(), 1)
+
+
+class SeedCountersTests(TestCase):
+    def test_creates_only_counters_and_is_idempotent(self):
+        existing = ServiceCounter.objects.create(
+            counter_name='Registrar', description='Existing description', is_active=False)
+
+        call_command('seed_counters', stdout=StringIO())
+        call_command('seed_counters', stdout=StringIO())
+
+        self.assertEqual(
+            set(ServiceCounter.objects.values_list('counter_name', flat=True)),
+            {'Registrar', 'Cashier', 'Library'},
+        )
+        self.assertEqual(User.objects.count(), 0)
+        existing.refresh_from_db()
+        self.assertEqual(existing.description, 'Existing description')
+        self.assertFalse(existing.is_active)

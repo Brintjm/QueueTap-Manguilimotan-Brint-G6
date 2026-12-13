@@ -4,7 +4,8 @@ from unittest import mock
 
 from django.core.management import call_command
 from django.core.management.base import CommandError
-from django.test import TestCase
+from django.test import RequestFactory, TestCase, override_settings
+from django.views.defaults import server_error
 
 from .models import User
 
@@ -113,6 +114,7 @@ class AuthTests(TestCase):
         r = self.client.post('/logout/')
         self.assertEqual(r.status_code, 302)
         self.assertNotIn('_auth_user_id', self.client.session)
+        self.assertContains(self.client.get('/login/'), 'You have been logged out.')
 
     def test_logout_get_not_allowed(self):
         self.client.force_login(make_user('c'))
@@ -210,3 +212,17 @@ class CreateStaffTests(TestCase):
         with self.assertRaises(CommandError):
             self.run_cmd(STAFF_PASSWORD='123')
         self.assertFalse(User.objects.exists())
+
+
+class ErrorPageTests(TestCase):
+    @override_settings(DEBUG=False)
+    def test_unknown_url_uses_custom_404_page(self):
+        response = self.client.get('/this-route-does-not-exist/')
+        self.assertContains(response, 'Page not found', status_code=404)
+        self.assertNotContains(response, 'Traceback', status_code=404)
+
+    @override_settings(DEBUG=False)
+    def test_server_error_handler_uses_custom_500_page(self):
+        response = server_error(RequestFactory().get('/'))
+        self.assertContains(response, 'Something went wrong', status_code=500)
+        self.assertNotContains(response, 'Traceback', status_code=500)

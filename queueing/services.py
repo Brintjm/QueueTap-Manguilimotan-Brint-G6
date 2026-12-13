@@ -42,7 +42,7 @@ def _conflict(e):
 
 
 def _need_role(actor, roles):
-    if actor.role not in roles:
+    if getattr(actor, 'role', None) not in roles:
         raise TransitionError('You are not allowed to do that.')  # BR-03 / BR-17
 
 
@@ -129,12 +129,13 @@ def mark_missed(entry, staff):
 def cancel(entry, actor):
     """T6 (customer own WAITING, or staff), T7, T8 (staff only)."""
     _need_role(actor, {CUSTOMER, STAFF})
-    if actor.role == CUSTOMER and entry.user_id != actor.pk:
+    actor_role = actor.role
+    if actor_role == CUSTOMER and entry.user_id != actor.pk:
         raise TransitionError('You are not allowed to do that.')
     entry.refresh_from_db()
     key = CANCEL_KEY.get(entry.status)
     if key is None:
         raise TransitionError(f'A {entry.status} ticket cannot be cancelled.')
-    if actor.role not in TRANSITIONS[key][2]:
+    if actor_role not in TRANSITIONS[key][2]:
         raise TransitionError('Your ticket has already been called; ask staff to cancel it.')
     return _apply(key, entry, actor)

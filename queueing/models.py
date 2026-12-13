@@ -10,6 +10,11 @@ class ServiceCounter(models.Model):
 
     class Meta:
         ordering = ['counter_name']
+        constraints = [
+            models.CheckConstraint(
+                condition=~Q(counter_name=''), name='service_counter_name_not_blank'
+            )
+        ]
 
     def has_entries(self):
         return self.entries.exists()

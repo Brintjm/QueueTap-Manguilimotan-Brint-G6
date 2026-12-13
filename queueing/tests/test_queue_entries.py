@@ -38,6 +38,11 @@ class Base(TestCase):
 
 
 class JoinTests(Base):
+    def test_actor_without_role_is_rejected(self):
+        for actor in (None, object()):
+            with self.assertRaises(TransitionError):
+                services.join(actor, self.counter)
+
     def test_join_assigns_sequential_numbers(self):
         a = services.join(self.cust, self.counter)
         b = services.join(self.cust2, self.counter)
@@ -355,6 +360,11 @@ class PollingTests(Base):
 
     def test_staff_gets_404(self):
         e = self.entry(user=self.cust)
+        self.client.force_login(self.staff)
+        self.assertEqual(self.client.get(reverse('ticket_status', args=[e.pk])).status_code, 404)
+
+    def test_staff_role_cannot_poll_a_staff_owned_ticket(self):
+        e = self.entry(user=self.staff)
         self.client.force_login(self.staff)
         self.assertEqual(self.client.get(reverse('ticket_status', args=[e.pk])).status_code, 404)
 

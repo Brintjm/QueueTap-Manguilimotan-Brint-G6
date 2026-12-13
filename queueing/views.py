@@ -1,9 +1,11 @@
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.db import IntegrityError, transaction
+from django.db.models import Count, IntegerField, OuterRef, Q, Subquery
 from django.http import Http404, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
-from django.views.decorators.http import require_POST
+from django.views.decorators.http import require_GET, require_POST, require_http_methods
 
 from accounts.decorators import role_required
 from accounts.models import User
@@ -16,48 +18,73 @@ staff_only = role_required(User.Role.STAFF)
 
 
 @staff_only
+@require_GET
 def counter_list(request):
     return render(request, 'queueing/counter_list.html', {'counters': ServiceCounter.objects.all()})
 
 
 def _save_form(request, instance, title, ok_msg):
     form = ServiceCounterForm(request.POST or None, instance=instance)
-    if request.method == 'POST' and form.is_valid():
-        form.save()
-        messages.success(request, ok_msg)
-        return redirect('counter_list')
+    if request.method == 'POST':
+        if form.is_valid():
+            try:
+                with transaction.atomic():
+                    form.save()
+            except IntegrityError:
+                duplicate = ServiceCounter.objects.filter(
+                    counter_name=form.cleaned_data['counter_name']
+                ).exclude(pk=instance.pk if instance else None).exists()
+                if not duplicate:
+                    raise
+                form.add_error('counter_name', 'A counter with this name already exists.')
+            else:
+                messages.success(request, ok_msg)
+                return redirect('counter_list')
+        messages.error(request, 'Please correct the errors below.')
     return render(request, 'queueing/counter_form.html', {'form': form, 'title': title})
 
 
 @staff_only
+@require_http_methods(['GET', 'POST'])
 def counter_create(request):
     return _save_form(request, None, 'New counter', 'Counter created.')
 
 
 @staff_only
+@require_http_methods(['GET', 'POST'])
 def counter_edit(request, pk):
+    if request.method == 'POST':
+        with transaction.atomic():
+            instance = get_object_or_404(ServiceCounter.objects.select_for_update(), pk=pk)
+            return _save_form(request, instance, 'Edit counter', 'Counter updated.')
     return _save_form(request, get_object_or_404(ServiceCounter, pk=pk), 'Edit counter', 'Counter updated.')
 
 
 @staff_only
 @require_POST
 def counter_toggle(request, pk):
-    c = get_object_or_404(ServiceCounter, pk=pk)
-    c.is_active = not c.is_active
-    c.save(update_fields=['is_active'])
-    messages.success(request, f'{c} {"activated" if c.is_active else "deactivated"}.')
+    with transaction.atomic():
+        c = get_object_or_404(ServiceCounter.objects.select_for_update(), pk=pk)
+        requested_state = request.POST.get('is_active')
+        if requested_state not in {'true', 'false'}:
+            messages.error(request, 'Invalid counter status.')
+            return redirect('counter_list')
+        c.is_active = requested_state == 'true'
+        c.save(update_fields=['is_active'])
+        messages.success(request, f'{c} {"activated" if c.is_active else "deactivated"}.')
     return redirect('counter_list')
 
 
 @staff_only
 @require_POST
 def counter_delete(request, pk):
-    c = get_object_or_404(ServiceCounter, pk=pk)
-    if c.has_entries():
-        messages.error(request, f'{c} has queue entries and cannot be deleted. Deactivate it instead.')
-    else:
-        c.delete()
-        messages.success(request, f'{c} deleted.')
+    with transaction.atomic():
+        c = get_object_or_404(ServiceCounter.objects.select_for_update(), pk=pk)
+        if c.has_entries():
+            messages.error(request, f'{c} has queue entries and cannot be deleted. Deactivate it instead.')
+        else:
+            c.delete()
+            messages.success(request, f'{c} deleted.')
     return redirect('counter_list')
 
 
@@ -70,18 +97,31 @@ def _serving_number(counter_id, date):
             .values_list('queue_number', flat=True).first())
 
 
+def _counter_summaries(queryset, today):
+    serving_number = (QueueEntry.objects.filter(
+        counter_id=OuterRef('pk'), queue_date=today, status=QueueEntry.Status.SERVING
+    ).order_by().values('queue_number')[:1])
+    return queryset.annotate(
+        waiting_count=Count(
+            'entries',
+            filter=Q(entries__queue_date=today, entries__status=QueueEntry.Status.WAITING),
+        ),
+        serving_number=Subquery(serving_number, output_field=IntegerField()),
+    )
+
+
 def _own_entry(request, pk):
     return get_object_or_404(QueueEntry.objects.select_related('counter'), pk=pk, user=request.user)
 
 
 @customer_only
+@require_GET
 def customer_counters(request):
     today = timezone.localdate()
     rows = [
-        {'counter': c,
-         'serving': _serving_number(c.pk, today),
-         'waiting': c.entries.filter(queue_date=today, status=QueueEntry.Status.WAITING).count()}
-        for c in ServiceCounter.objects.filter(is_active=True)]
+        {'counter': c, 'serving': c.serving_number, 'waiting': c.waiting_count}
+        for c in _counter_summaries(ServiceCounter.objects.filter(is_active=True), today)
+    ]
     return render(request, 'queueing/customer_counters.html', {'rows': rows})
 
 
@@ -99,6 +139,7 @@ def join_queue(request, pk):
 
 
 @customer_only
+@require_GET
 def ticket_detail(request, pk):
     entry = _own_entry(request, pk)
     return render(request, 'queueing/ticket_detail.html', {
@@ -119,8 +160,11 @@ def ticket_cancel(request, pk):
 
 
 @login_required
+@require_GET
 def ticket_status(request, pk):
     """Polling endpoint: own ticket only (404 for anyone else, including staff)."""
+    if request.user.role != User.Role.CUSTOMER:
+        raise Http404
     entry = _own_entry(request, pk)
     return JsonResponse({
         'status': entry.status, 'status_display': entry.get_status_display(),
@@ -129,6 +173,7 @@ def ticket_status(request, pk):
 
 
 @customer_only
+@require_GET
 def queue_history(request):
     entries = QueueEntry.objects.filter(user=request.user).select_related('counter').order_by('-created_at')
     return render(request, 'queueing/queue_history.html', {'entries': entries})
@@ -144,16 +189,20 @@ def _counter_state(counter, today):
 
 def counter_rows():
     today = timezone.localdate()
-    return [{'counter': c, 'waiting': w, 'serving': s}
-            for c in ServiceCounter.objects.all() for _, w, s in [_counter_state(c, today)]]
+    return [
+        {'counter': c, 'waiting': c.waiting_count, 'serving': c.serving_number}
+        for c in _counter_summaries(ServiceCounter.objects.all(), today)
+    ]
 
 
 @staff_only
+@require_GET
 def console_index(request):
     return redirect('staff_dashboard')
 
 
 @staff_only
+@require_GET
 def console(request, pk):
     counter = get_object_or_404(ServiceCounter, pk=pk)
     entries, waiting, serving = _counter_state(counter, timezone.localdate())
@@ -164,6 +213,7 @@ def console(request, pk):
 
 
 @staff_only
+@require_GET
 def console_status(request, pk):
     counter = get_object_or_404(ServiceCounter, pk=pk)
     entries, waiting, serving = _counter_state(counter, timezone.localdate())

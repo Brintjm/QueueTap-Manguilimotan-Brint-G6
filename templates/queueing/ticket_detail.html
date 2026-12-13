@@ -9,7 +9,7 @@
   <p id="t-position-row" {% if position is None %}hidden{% endif %}>Position in line: <span id="t-position">{{ position }}</span></p>
   <p>Now serving: <span id="t-serving">{{ serving|default:"-" }}</span></p>
   {% if entry.status == 'WAITING' %}
-  <form method="post" action="{% url 'ticket_cancel' entry.pk %}" id="cancel-form">{% csrf_token %}<button type="submit" class="btn">Cancel ticket</button></form>
+  <form method="post" action="{% url 'ticket_cancel' entry.pk %}" id="cancel-form" onsubmit="return confirm('Cancel this ticket?');">{% csrf_token %}<button type="submit" class="btn">Cancel ticket</button></form>
   {% endif %}
   <p><a href="{% url 'queue_history' %}">My queue history</a></p>
 </div>

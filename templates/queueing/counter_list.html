@@ -15,8 +15,8 @@
         <td>{% if c.is_active %}Active{% else %}Inactive{% endif %}</td>
         <td class="actions">
           <a href="{% url 'counter_edit' c.pk %}">Edit</a>
-          <form method="post" action="{% url 'counter_toggle' c.pk %}">{% csrf_token %}<button type="submit" class="link">{% if c.is_active %}Deactivate{% else %}Activate{% endif %}</button></form>
-          <form method="post" action="{% url 'counter_delete' c.pk %}">{% csrf_token %}<button type="submit" class="link">Delete</button></form>
+          <form method="post" action="{% url 'counter_toggle' c.pk %}">{% csrf_token %}<input type="hidden" name="is_active" value="{% if c.is_active %}false{% else %}true{% endif %}"><button type="submit" class="link">{% if c.is_active %}Deactivate{% else %}Activate{% endif %}</button></form>
+          <form method="post" action="{% url 'counter_delete' c.pk %}" onsubmit="return confirm('Delete this counter?');">{% csrf_token %}<button type="submit" class="link">Delete</button></form>
         </td>
       </tr>
     {% endfor %}

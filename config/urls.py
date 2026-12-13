@@ -24,5 +24,9 @@ urlpatterns = [
     path('', include('accounts.urls')),
     path('', include('queueing.urls')),
 ]
+
+handler404 = 'django.views.defaults.page_not_found'
+handler500 = 'django.views.defaults.server_error'
+
 if settings.DEBUG:
     urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
